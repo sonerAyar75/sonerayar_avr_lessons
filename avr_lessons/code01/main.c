@@ -10,18 +10,17 @@
 // macros, etc
 // global variables
 int val;
+int val2;   // must be declared BEFORE the first place it is used
 // function prototypes or bodies
 // writing protopypes is preferred
 
 void fun01();
 
 void fun02(){
-	val2 = 50;  // we can not use val2 here. 
-				// 'val2' undeclared (first use in this function) error
+	val2 = 50;  // OK: val2 is declared above.
+				// If "int val2;" is moved below this function, the compiler says:
+				// 'val2' undeclared (first use in this function)
 }
-
-int val2;   // val2 was declared after a place it was used. 
-			// this gives an error
 
 
 //*************************************
