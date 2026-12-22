@@ -7,6 +7,8 @@
 
 #include <stdio.h>
 #include <avr/io.h>
+#include "lcd.h"
+
 static int put_char(char c, FILE *stream);
 static FILE mystdout = FDEV_SETUP_STREAM(put_char, NULL, _FDEV_SETUP_WRITE);
 /*
@@ -53,8 +55,12 @@ static int put_char(char c, FILE *stream)
 int main(void)
 {
 	//init_uart();    // Initialize the uart
-	//stdout = &mystdout;    //set the output stream
-	printf( "Hello, world!\n ");
-	return 0;
+	lcd_init();    // Initialize the lcd (pins are defined in lcd.h)
+	stdout = &mystdout;    //set the output stream -> printf writes to the lcd
+	printf("Hello, world!\n");
+	
+	while(1)
+	{
+	}
 }
 

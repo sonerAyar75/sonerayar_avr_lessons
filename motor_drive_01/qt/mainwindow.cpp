@@ -27,7 +27,7 @@ MainWindow::MainWindow(QWidget *parent)
     logList = new QListWidget;
     statusLabel = new QLabel("Ready - Connect first");
     
-    QPushButton *connectBtn = new QPushButton("Connect");
+    connectBtn = new QPushButton("Connect");
     QPushButton *stopBtn = new QPushButton("STOP");
     
     layout->addWidget(lcdNumber);
@@ -43,29 +43,61 @@ MainWindow::MainWindow(QWidget *parent)
     // Connections
     connect(connectBtn, &QPushButton::clicked, this, &MainWindow::openSerial);
     connect(speedSlider, &QSlider::valueChanged, this, &MainWindow::onSliderChanged);
-    connect(stopBtn, &QPushButton::clicked, [this](){ speedSlider->setValue(0); });
+    connect(stopBtn, &QPushButton::clicked, this, [this](){
+        speedSlider->setValue(0);
+        sendCommand("S\n");  // always send: valueChanged is not emitted if the slider is already 0
+    });
 }
 
 MainWindow::~MainWindow() {}
 
+void MainWindow::addLog(const QString &text) {
+    logList->addItem(text);
+    while (logList->count() > 500) delete logList->takeItem(0);  // feedback arrives 10 times/s
+    logList->scrollToBottom();
+}
+
 void MainWindow::openSerial() {
-    port = new QSerialPort(this);
+    // Second click: stop the motor and disconnect
+    if (port && port->isOpen()) {
+        speedSlider->setValue(0);
+        sendCommand("S\n");
+        port->waitForBytesWritten(100);
+        port->close();
+        connectBtn->setText("Connect");
+        statusLabel->setText("Disconnected");
+        addLog("Disconnected");
+        return;
+    }
+
+    if (!port) {
+        port = new QSerialPort(this);
+        connect(port, &QSerialPort::readyRead, this, &MainWindow::onReadyRead);
+    }
     port->setBaudRate(250000);
     port->setDataBits(QSerialPort::Data8);
     port->setParity(QSerialPort::NoParity);
     port->setStopBits(QSerialPort::OneStop);
-    
+    rxBuffer.clear();
+
+    // Arduino ports first, then the other COM ports
+    QList<QSerialPortInfo> candidates;
     for (const QSerialPortInfo &info : QSerialPortInfo::availablePorts()) {
-        if (info.description().contains("Arduino") || info.portName().contains("COM")) {
-            port->setPortName(info.portName());
-            if (port->open(QIODevice::ReadWrite)) {
-                connect(port, &QSerialPort::readyRead, this, &MainWindow::onReadyRead);
-                statusLabel->setText("Connected: " + info.portName());
-                logList->addItem("Connected: " + info.portName());
-                break;
-            }
-        }
+        if (info.description().contains("Arduino")) candidates.prepend(info);
+        else if (info.portName().contains("COM")) candidates.append(info);
     }
+
+    for (const QSerialPortInfo &info : candidates) {
+        port->setPort(info);
+        if (port->open(QIODevice::ReadWrite)) {
+            connectBtn->setText("Disconnect");
+            statusLabel->setText("Connected: " + info.portName());
+            addLog("Connected: " + info.portName());
+            return;
+        }
+        addLog(info.portName() + ": " + port->errorString());
+    }
+    statusLabel->setText(candidates.isEmpty() ? "No serial port found" : "Could not open any port");
 }
 
 void MainWindow::onSliderChanged(int value) {
@@ -78,8 +110,8 @@ void MainWindow::onSliderChanged(int value) {
 
     lcdNumber->display(QString("%1").arg(speed));
 
-    if (value > 0) lcdNumber->setStyleSheet("QLCDNumber { color: green; background: green; }");
-    else if (value < 0) lcdNumber->setStyleSheet("QLCDNumber { color: red; background: red; }");
+    if (value > 0) lcdNumber->setStyleSheet("QLCDNumber { color: lime; background: black; }");
+    else if (value < 0) lcdNumber->setStyleSheet("QLCDNumber { color: red; background: black; }");
     else lcdNumber->setStyleSheet("QLCDNumber { color: gray; background: black; }");
 
     statusLabel->setText(QString("PWM: %1%2").arg(dir).arg(speed));
@@ -89,34 +121,30 @@ void MainWindow::onSliderChanged(int value) {
 void MainWindow::sendCommand(const QByteArray &cmd) {
     if (port && port->isOpen()) {
         port->write(cmd);
-        logList->addItem("Sent: " + cmd.trimmed());
+        addLog("Sent: " + QString::fromLatin1(cmd.trimmed()));
     }
 }
-
-/*
-void MainWindow::onReadyRead() {
-    if (port) logList->addItem("RX: " + port->readAll());
-}
-*/
 
 void MainWindow::onReadyRead() {
     if (!port) return;
-    QByteArray data = port->readAll();
-    parseFeedback(data);
-}
-
-void MainWindow::parseFeedback(const QByteArray &data) {
-    QString str = QString::fromUtf8(data);
-    if (str.startsWith("FB:")) {
-        QString speedStr = str.mid(3,3).trimmed();  // "FB:150" → "150"
-        currentMotorSpeed = speedStr.toInt();
-
-        // UPDATE LCD TO ACTUAL MOTOR SPEED
-        lcdNumber->display(QString("%1").arg(currentMotorSpeed));
-        //updateLcdColor(currentMotorSpeed ? (currentMotorSpeed > 0 ? 1 : -1) : 0);
-
-        // Log only feedback occasionally
-        logList->addItem(QString("Motor: %1 PWM").arg(currentMotorSpeed));
+    // A message can arrive in pieces ("FB:1" + "50\n"): collect bytes, process complete lines
+    rxBuffer += port->readAll();
+    int end;
+    while ((end = rxBuffer.indexOf('\n')) >= 0) {
+        parseFeedback(rxBuffer.left(end).trimmed());
+        rxBuffer.remove(0, end + 1);
     }
+    if (rxBuffer.size() > 256) rxBuffer.clear();  // no line end: wrong baud rate or other device
 }
 
+void MainWindow::parseFeedback(const QByteArray &line) {
+    if (!line.startsWith("FB:")) return;
+    bool ok = false;
+    int speed = line.mid(3).toInt(&ok);  // "FB:150" -> 150
+    if (!ok) return;
+    currentMotorSpeed = speed;
+
+    // UPDATE LCD TO ACTUAL MOTOR SPEED
+    lcdNumber->display(QString::number(currentMotorSpeed));
+    addLog(QString("Motor: %1 PWM").arg(currentMotorSpeed));
+}

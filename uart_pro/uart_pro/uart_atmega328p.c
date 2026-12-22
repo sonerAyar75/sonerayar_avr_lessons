@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include <util/atomic.h>
 #include "uart_atmega328p.h"
 
 // Global device instance
@@ -76,10 +77,11 @@ void uart_set_baud(uart_device_t *dev, uart_baud_t baud, bool double_speed) {
     
     dev->regs->ucsra.bits.u2x = double_speed ? 1 : 0;
     
+    // Round to the nearest divisor (plain division always rounds down)
     if (double_speed) {
-        ubrr_val = (F_CPU / (8UL * baud)) - 1;
+        ubrr_val = ((F_CPU + 4UL * baud) / (8UL * baud)) - 1;
     } else {
-        ubrr_val = (F_CPU / (16UL * baud)) - 1;
+        ubrr_val = ((F_CPU + 8UL * baud) / (16UL * baud)) - 1;
     }
     
     dev->regs->ubrr.bytes.high = (uint8_t)(ubrr_val >> 8);
@@ -278,22 +280,33 @@ void uart_disable_rx_interrupt(uart_device_t *dev) {
  * STATISTICS
  * ============================================================================ */
 
+// 32-bit counters are updated in the ISRs: read them with interrupts disabled
+static uint32_t read_counter(const volatile uint32_t *counter) {
+    uint32_t value;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        value = *counter;
+    }
+    return value;
+}
+
 uint32_t uart_get_tx_count(uart_device_t *dev) {
-    return dev->tx_count;
+    return read_counter(&dev->tx_count);
 }
 
 uint32_t uart_get_rx_count(uart_device_t *dev) {
-    return dev->rx_count;
+    return read_counter(&dev->rx_count);
 }
 
 uint32_t uart_get_error_count(uart_device_t *dev) {
-    return dev->error_count;
+    return read_counter(&dev->error_count);
 }
 
 void uart_reset_statistics(uart_device_t *dev) {
-    dev->tx_count = 0;
-    dev->rx_count = 0;
-    dev->error_count = 0;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        dev->tx_count = 0;
+        dev->rx_count = 0;
+        dev->error_count = 0;
+    }
 }
 
 /* ============================================================================
