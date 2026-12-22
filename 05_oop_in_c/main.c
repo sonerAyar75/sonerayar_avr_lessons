@@ -54,11 +54,13 @@ Point* test;
 int main(void)
 {
     test = Point__create(12, 5);
-	Point__destroy(test);
 	
 	Point__init(test, 5, 10);
 	int a = test->x;
 	int b = test->y;
+	
+	Point__destroy(test);
+	test = NULL;
 	
     while (1) 
     {
