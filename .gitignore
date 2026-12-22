@@ -1,0 +1,18 @@
+# Microchip Studio / Visual Studio user state
+.vs/
+*.atsuo
+*.suo
+*.user
+*.cproj.user
+
+# Build output
+Debug/
+Release/
+*.o
+*.d
+*.elf
+*.eep
+*.hex
+*.lss
+*.map
+*.srec

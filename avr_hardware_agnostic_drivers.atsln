@@ -1,0 +1,70 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Atmel Studio Solution File, Format Version 11.00
+VisualStudioVersion = 14.0.23107.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "01_led_without_abstraction", "01_led_without_abstraction\01_led_without_abstraction.cproj", "{890F2118-1EF2-47A4-AA94-3E18E8AA49E5}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "02_led_abstraction", "02_led_abstraction\02_led_abstraction.cproj", "{DCE6C7E3-EE26-4D79-826B-08594B9AD897}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "03_led_abstraction_step_2", "03_led_abstraction_step_2\03_led_abstraction_step_2.cproj", "{84FBF9F7-ED9E-4E5A-B173-BD747AF8B252}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "04_init_abstraction", "04_init_abstraction\04_init_abstraction.cproj", "{2AE718E7-BF2A-458B-871E-93D7D71E592D}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "05_oop_in_c", "05_oop_in_c\05_oop_in_c.cproj", "{48385130-7E19-48AB-A068-EB5B37E8066D}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "06_digital_input_output", "06_digital_input_output\06_digital_input_output.cproj", "{7D933F06-D827-4AB2-98C3-AD711047AC0C}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "07_generic_led_button", "07_generic_led_button\07_generic_led_button.cproj", "{2DB36CC4-7991-4955-B44E-D9969DEBAA2A}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "08_led_button_test", "08_led_button_test\08_led_button_test.cproj", "{1F6ABD0E-C291-4BF1-9ED1-575FE9313F5B}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "stm32_style_gpio_init", "stm32_style_gpio_init\stm32_style_gpio_init.cproj", "{9EC5ECC5-DCA9-470D-AB0B-C4F50EB05C2F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|AVR = Debug|AVR
+		Release|AVR = Release|AVR
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{890F2118-1EF2-47A4-AA94-3E18E8AA49E5}.Debug|AVR.ActiveCfg = Debug|AVR
+		{890F2118-1EF2-47A4-AA94-3E18E8AA49E5}.Debug|AVR.Build.0 = Debug|AVR
+		{890F2118-1EF2-47A4-AA94-3E18E8AA49E5}.Release|AVR.ActiveCfg = Release|AVR
+		{890F2118-1EF2-47A4-AA94-3E18E8AA49E5}.Release|AVR.Build.0 = Release|AVR
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Debug|AVR.ActiveCfg = Debug|AVR
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Debug|AVR.Build.0 = Debug|AVR
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Release|AVR.ActiveCfg = Release|AVR
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Release|AVR.Build.0 = Release|AVR
+		{84FBF9F7-ED9E-4E5A-B173-BD747AF8B252}.Debug|AVR.ActiveCfg = Debug|AVR
+		{84FBF9F7-ED9E-4E5A-B173-BD747AF8B252}.Debug|AVR.Build.0 = Debug|AVR
+		{84FBF9F7-ED9E-4E5A-B173-BD747AF8B252}.Release|AVR.ActiveCfg = Release|AVR
+		{84FBF9F7-ED9E-4E5A-B173-BD747AF8B252}.Release|AVR.Build.0 = Release|AVR
+		{2AE718E7-BF2A-458B-871E-93D7D71E592D}.Debug|AVR.ActiveCfg = Debug|AVR
+		{2AE718E7-BF2A-458B-871E-93D7D71E592D}.Debug|AVR.Build.0 = Debug|AVR
+		{2AE718E7-BF2A-458B-871E-93D7D71E592D}.Release|AVR.ActiveCfg = Release|AVR
+		{2AE718E7-BF2A-458B-871E-93D7D71E592D}.Release|AVR.Build.0 = Release|AVR
+		{48385130-7E19-48AB-A068-EB5B37E8066D}.Debug|AVR.ActiveCfg = Debug|AVR
+		{48385130-7E19-48AB-A068-EB5B37E8066D}.Debug|AVR.Build.0 = Debug|AVR
+		{48385130-7E19-48AB-A068-EB5B37E8066D}.Release|AVR.ActiveCfg = Release|AVR
+		{48385130-7E19-48AB-A068-EB5B37E8066D}.Release|AVR.Build.0 = Release|AVR
+		{7D933F06-D827-4AB2-98C3-AD711047AC0C}.Debug|AVR.ActiveCfg = Debug|AVR
+		{7D933F06-D827-4AB2-98C3-AD711047AC0C}.Debug|AVR.Build.0 = Debug|AVR
+		{7D933F06-D827-4AB2-98C3-AD711047AC0C}.Release|AVR.ActiveCfg = Release|AVR
+		{7D933F06-D827-4AB2-98C3-AD711047AC0C}.Release|AVR.Build.0 = Release|AVR
+		{2DB36CC4-7991-4955-B44E-D9969DEBAA2A}.Debug|AVR.ActiveCfg = Debug|AVR
+		{2DB36CC4-7991-4955-B44E-D9969DEBAA2A}.Debug|AVR.Build.0 = Debug|AVR
+		{2DB36CC4-7991-4955-B44E-D9969DEBAA2A}.Release|AVR.ActiveCfg = Release|AVR
+		{2DB36CC4-7991-4955-B44E-D9969DEBAA2A}.Release|AVR.Build.0 = Release|AVR
+		{1F6ABD0E-C291-4BF1-9ED1-575FE9313F5B}.Debug|AVR.ActiveCfg = Debug|AVR
+		{1F6ABD0E-C291-4BF1-9ED1-575FE9313F5B}.Debug|AVR.Build.0 = Debug|AVR
+		{1F6ABD0E-C291-4BF1-9ED1-575FE9313F5B}.Release|AVR.ActiveCfg = Release|AVR
+		{1F6ABD0E-C291-4BF1-9ED1-575FE9313F5B}.Release|AVR.Build.0 = Release|AVR
+		{9EC5ECC5-DCA9-470D-AB0B-C4F50EB05C2F}.Debug|AVR.ActiveCfg = Debug|AVR
+		{9EC5ECC5-DCA9-470D-AB0B-C4F50EB05C2F}.Debug|AVR.Build.0 = Debug|AVR
+		{9EC5ECC5-DCA9-470D-AB0B-C4F50EB05C2F}.Release|AVR.ActiveCfg = Release|AVR
+		{9EC5ECC5-DCA9-470D-AB0B-C4F50EB05C2F}.Release|AVR.Build.0 = Release|AVR
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
