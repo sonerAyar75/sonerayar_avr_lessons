@@ -27,12 +27,19 @@
 
 // For better testing the code working
 // We add delay function
+// One pass of the asm loop is 4 cycles (sbiw = 2, brne = 2).
+// 4000 passes = 16000 cycles = 1 ms at 16 MHz.
+// It is written in asm so the time doesn't change with the optimization level (-Og / -Os).
 void delay_ms(uint32 ms)
 {
-	uint32 i;
-	for(i=0; i<ms*250; i++)
+	while(ms--)
 	{
-		__asm__ __volatile__("nop");
+		uint16 n = 4000;
+		__asm__ __volatile__(
+			"1: sbiw %0,1 \n\t"
+			"brne 1b"
+			: "+w" (n)
+		);
 	}
 }
 
