@@ -32,8 +32,9 @@ int main(void){
 
 void rtosTaskTest(void* args){
 	Led* led = (Led*) args;
-	while(1){
-		led->vtable->Toggle(&led);
+	for(uint8_t i=0; i<10; i++){
+		led->vtable->Toggle(led);
+		_delay_ms(100);
 	}
 	
 }
