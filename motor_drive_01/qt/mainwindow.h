@@ -7,6 +7,7 @@
 #include <QSlider>
 #include <QLabel>
 #include <QListWidget>
+#include <QPushButton>
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -25,10 +26,13 @@ private:
     QSlider *speedSlider;
     QLabel *statusLabel;
     QListWidget *logList;
+    QPushButton *connectBtn;
+    QByteArray rxBuffer;
+    void addLog(const QString &text);
     void sendCommand(const QByteArray &cmd);
 
     int currentMotorSpeed = 0;
-    void parseFeedback(const QByteArray &data);
+    void parseFeedback(const QByteArray &line);
 };
 
 #endif
