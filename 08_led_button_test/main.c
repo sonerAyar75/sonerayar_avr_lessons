@@ -27,9 +27,7 @@ static volatile regType* const port_table[PORT_MAX] = {
 };
 
 void _on(){
-	while(1){
-		PORTB |= (1 << 5);
-	}
+	PORTB |= (1 << 5);
 }
 
 void _off(){
@@ -116,10 +114,13 @@ int main(){
 	DDRB |= (1 << 5);
 	
 	Dio_init(&led);
-	Dio_Read(&led);
 	
-	//Dio_init(&led);
-	//Dio_On(&led);
+	while(1){
+		Dio_On(&led);
+		_delay_ms(500);
+		Dio_Off(&led);
+		_delay_ms(500);
+	}
 
 }
 
