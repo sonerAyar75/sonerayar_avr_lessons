@@ -1,0 +1,6 @@
+* text=auto
+*.atsln  text eol=crlf
+*.cproj  text eol=crlf
+*.pdsprj binary
+*.png    binary
+*.ico    binary

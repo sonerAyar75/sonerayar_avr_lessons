@@ -1,0 +1,548 @@
+
+
+#include "uart_atmega328p.h"
+
+#include <avr/io.h>
+#include <util/delay.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+/* ============================================================================
+ * PWM MOTOR CONTROL DEFINITIONS
+ * ============================================================================ */
+
+// PWM Configuration
+#define PWM_MAX 1023        // 10-bit PWM (0-1023)
+#define PWM_FREQUENCY 31372 // ~31.37 kHz (16MHz / 8 / 1024)
+
+// Motor pins
+#define MOTOR_PWM_PIN   PB1  // OC1A - Timer1 Channel A
+#define MOTOR_DIR1_PIN  PD5  // Direction control pin 1
+#define MOTOR_DIR2_PIN  PD6  // Direction control pin 2
+
+// Motor direction
+typedef enum {
+    MOTOR_STOP = 0,
+    MOTOR_FORWARD = 1,
+    MOTOR_BACKWARD = 2,
+    MOTOR_BRAKE = 3
+} motor_direction_t;
+
+// Motor state structure
+typedef struct {
+    int16_t speed;              // -1023 to +1023 (negative = reverse)
+    motor_direction_t direction;
+    bool enabled;
+    uint16_t current_pwm;       // Current PWM duty cycle
+} motor_state_t;
+
+/* ============================================================================
+ * COMMAND PROTOCOL DEFINITIONS
+ * ============================================================================ */
+
+// Command format: "CMD:VALUE\r\n"
+// Examples:
+//   "SPD:512\r\n"    - Set speed to 50%
+//   "SPD:-512\r\n"   - Set speed to 50% reverse
+//   "DIR:F\r\n"      - Forward direction
+//   "DIR:B\r\n"      - Backward direction
+//   "DIR:S\r\n"      - Stop
+//   "PWM:750\r\n"    - Set PWM directly (0-1023)
+//   "EN:1\r\n"       - Enable motor
+//   "EN:0\r\n"       - Disable motor
+//   "STATUS\r\n"     - Get status
+//   "HELP\r\n"       - Get help
+
+typedef enum {
+    CMD_NONE = 0,
+    CMD_SPEED,
+    CMD_DIRECTION,
+    CMD_PWM,
+    CMD_ENABLE,
+    CMD_STATUS,
+    CMD_HELP,
+    CMD_RAMP,
+    CMD_STOP,
+    CMD_UNKNOWN
+} command_type_t;
+
+typedef struct {
+    command_type_t type;
+    int16_t value;
+    char param;
+} command_t;
+
+/* ============================================================================
+ * GLOBAL VARIABLES
+ * ============================================================================ */
+
+static motor_state_t motor = {
+    .speed = 0,
+    .direction = MOTOR_STOP,
+    .enabled = false,
+    .current_pwm = 0
+};
+
+static char rx_buffer[64];
+static uint8_t rx_index = 0;
+
+/* ============================================================================
+ * PWM HARDWARE INITIALIZATION
+ * ============================================================================ */
+
+void pwm_init(void) {
+    // Set PWM pin as output
+    DDRB |= (1 << MOTOR_PWM_PIN);
+    
+    // Set direction pins as output
+    DDRD |= (1 << MOTOR_DIR1_PIN) | (1 << MOTOR_DIR2_PIN);
+    
+    // Configure Timer1 for Fast PWM, 10-bit
+    // WGM13:0 = 0111 (Fast PWM, 10-bit, TOP=0x03FF)
+    // COM1A1:0 = 10 (Clear OC1A on compare match, set at BOTTOM)
+    // CS12:0 = 010 (Prescaler = 8)
+    
+    TCCR1A = (1 << COM1A1) | (1 << WGM11) | (1 << WGM10);
+    TCCR1B = (1 << WGM12) | (1 << CS11);
+    
+    // Start with PWM = 0
+    OCR1A = 0;
+    
+    // Initialize direction pins (stopped)
+    PORTD &= ~((1 << MOTOR_DIR1_PIN) | (1 << MOTOR_DIR2_PIN));
+}
+
+/* ============================================================================
+ * MOTOR CONTROL FUNCTIONS
+ * ============================================================================ */
+
+void motor_set_pwm(uint16_t pwm_value) {
+    if (pwm_value > PWM_MAX) {
+        pwm_value = PWM_MAX;
+    }
+    
+    OCR1A = pwm_value;
+    motor.current_pwm = pwm_value;
+}
+
+void motor_set_direction(motor_direction_t dir) {
+    motor.direction = dir;
+    
+    switch (dir) {
+        case MOTOR_FORWARD:
+            PORTD |= (1 << MOTOR_DIR1_PIN);
+            PORTD &= ~(1 << MOTOR_DIR2_PIN);
+            break;
+            
+        case MOTOR_BACKWARD:
+            PORTD &= ~(1 << MOTOR_DIR1_PIN);
+            PORTD |= (1 << MOTOR_DIR2_PIN);
+            break;
+            
+        case MOTOR_BRAKE:
+            PORTD |= (1 << MOTOR_DIR1_PIN) | (1 << MOTOR_DIR2_PIN);
+            break;
+            
+        case MOTOR_STOP:
+        default:
+            PORTD &= ~((1 << MOTOR_DIR1_PIN) | (1 << MOTOR_DIR2_PIN));
+            break;
+    }
+}
+
+void motor_set_speed(int16_t speed) {
+    // Clamp speed to valid range
+    if (speed > PWM_MAX) speed = PWM_MAX;
+    if (speed < -PWM_MAX) speed = -PWM_MAX;
+    
+    motor.speed = speed;
+    
+    if (!motor.enabled) {
+        motor_set_pwm(0);
+        motor_set_direction(MOTOR_STOP);
+        return;
+    }
+    
+    // Determine direction and PWM value
+    if (speed > 0) {
+        motor_set_direction(MOTOR_FORWARD);
+        motor_set_pwm(speed);
+    } else if (speed < 0) {
+        motor_set_direction(MOTOR_BACKWARD);
+        motor_set_pwm(-speed);  // Use absolute value for PWM
+    } else {
+        motor_set_direction(MOTOR_STOP);
+        motor_set_pwm(0);
+    }
+}
+
+void motor_enable(bool enable) {
+    motor.enabled = enable;
+    
+    if (!enable) {
+        motor_set_pwm(0);
+        motor_set_direction(MOTOR_STOP);
+    } else {
+        // Restore previous speed
+        motor_set_speed(motor.speed);
+    }
+}
+
+void motor_stop(void) {
+    motor.speed = 0;
+    motor_set_pwm(0);
+    motor_set_direction(MOTOR_STOP);
+}
+
+void motor_brake(void) {
+    motor_set_pwm(PWM_MAX);
+    motor_set_direction(MOTOR_BRAKE);
+}
+
+// Smooth speed ramping (call repeatedly in loop)
+void motor_ramp_to_speed(int16_t target_speed, uint16_t step) {
+    if (motor.speed < target_speed) {
+        motor.speed += step;
+        if (motor.speed > target_speed) {
+            motor.speed = target_speed;
+        }
+    } else if (motor.speed > target_speed) {
+        motor.speed -= step;
+        if (motor.speed < target_speed) {
+            motor.speed = target_speed;
+        }
+    }
+    motor_set_speed(motor.speed);
+}
+
+/* ============================================================================
+ * COMMAND PARSING FUNCTIONS
+ * ============================================================================ */
+
+command_t parse_command(const char *cmd_str) {
+    command_t cmd = {.type = CMD_NONE, .value = 0, .param = 0};
+    
+    // Check for simple commands first
+    if (strcmp(cmd_str, "STATUS") == 0) {
+        cmd.type = CMD_STATUS;
+        return cmd;
+    }
+    
+    if (strcmp(cmd_str, "HELP") == 0) {
+        cmd.type = CMD_HELP;
+        return cmd;
+    }
+    
+    if (strcmp(cmd_str, "STOP") == 0) {
+        cmd.type = CMD_STOP;
+        return cmd;
+    }
+    
+    // Parse commands with format "CMD:VALUE"
+    char *colon = strchr(cmd_str, ':');
+    if (!colon) {
+        cmd.type = CMD_UNKNOWN;
+        return cmd;
+    }
+    
+    *colon = '\0';  // Split string
+    const char *value_str = colon + 1;
+    
+    // Identify command type
+    if (strcmp(cmd_str, "SPD") == 0 || strcmp(cmd_str, "SPEED") == 0) {
+        cmd.type = CMD_SPEED;
+        cmd.value = atoi(value_str);
+    }
+    else if (strcmp(cmd_str, "DIR") == 0 || strcmp(cmd_str, "DIRECTION") == 0) {
+        cmd.type = CMD_DIRECTION;
+        cmd.param = value_str[0];
+    }
+    else if (strcmp(cmd_str, "PWM") == 0) {
+        cmd.type = CMD_PWM;
+        cmd.value = atoi(value_str);
+    }
+    else if (strcmp(cmd_str, "EN") == 0 || strcmp(cmd_str, "ENABLE") == 0) {
+        cmd.type = CMD_ENABLE;
+        cmd.value = atoi(value_str);
+    }
+    else if (strcmp(cmd_str, "RAMP") == 0) {
+        cmd.type = CMD_RAMP;
+        cmd.value = atoi(value_str);
+    }
+    else {
+        cmd.type = CMD_UNKNOWN;
+    }
+    
+    return cmd;
+}
+
+/* ============================================================================
+ * COMMAND EXECUTION FUNCTION
+ * ============================================================================ */
+
+void execute_command(command_t *cmd) {
+    switch (cmd->type) {
+        case CMD_SPEED:
+            uart_printf(&uart0_dev, "Setting speed to: %d\r\n", cmd->value);
+            motor_set_speed(cmd->value);
+            break;
+            
+        case CMD_DIRECTION:
+            switch (cmd->param) {
+                case 'F':
+                case 'f':
+                    uart_puts(&uart0_dev, "Direction: FORWARD\r\n");
+                    motor_set_direction(MOTOR_FORWARD);
+                    break;
+                case 'B':
+                case 'b':
+                    uart_puts(&uart0_dev, "Direction: BACKWARD\r\n");
+                    motor_set_direction(MOTOR_BACKWARD);
+                    break;
+                case 'S':
+                case 's':
+                    uart_puts(&uart0_dev, "Direction: STOP\r\n");
+                    motor_set_direction(MOTOR_STOP);
+                    break;
+                default:
+                    uart_puts(&uart0_dev, "Invalid direction (use F/B/S)\r\n");
+            }
+            break;
+            
+        case CMD_PWM:
+            uart_printf(&uart0_dev, "Setting PWM to: %d\r\n", cmd->value);
+            motor_set_pwm(cmd->value);
+            break;
+            
+        case CMD_ENABLE:
+            motor_enable(cmd->value != 0);
+            uart_printf(&uart0_dev, "Motor %s\r\n", 
+                       motor.enabled ? "ENABLED" : "DISABLED");
+            break;
+            
+        case CMD_RAMP:
+            uart_printf(&uart0_dev, "Ramping to speed: %d\r\n", cmd->value);
+            // Ramp will be handled in main loop
+            break;
+            
+        case CMD_STOP:
+            uart_puts(&uart0_dev, "Emergency STOP\r\n");
+            motor_stop();
+            break;
+            
+        case CMD_STATUS:
+            uart_puts(&uart0_dev, "\r\n=== Motor Status ===\r\n");
+            uart_printf(&uart0_dev, "Enabled:   %s\r\n", 
+                       motor.enabled ? "YES" : "NO");
+            uart_printf(&uart0_dev, "Speed:     %d\r\n", motor.speed);
+            uart_printf(&uart0_dev, "PWM Value: %u (%.1f%%)\r\n", 
+                       motor.current_pwm, 
+                       (motor.current_pwm * 100.0) / PWM_MAX);
+            uart_printf(&uart0_dev, "Direction: ");
+            switch (motor.direction) {
+                case MOTOR_FORWARD:  uart_puts(&uart0_dev, "FORWARD\r\n"); break;
+                case MOTOR_BACKWARD: uart_puts(&uart0_dev, "BACKWARD\r\n"); break;
+                case MOTOR_BRAKE:    uart_puts(&uart0_dev, "BRAKE\r\n"); break;
+                case MOTOR_STOP:     uart_puts(&uart0_dev, "STOP\r\n"); break;
+            }
+            uart_puts(&uart0_dev, "===================\r\n\r\n");
+            break;
+            
+        case CMD_HELP:
+            uart_puts(&uart0_dev, "\r\n=== Motor Control Commands ===\r\n");
+            uart_puts(&uart0_dev, "SPD:<-1023 to +1023>  - Set motor speed\r\n");
+            uart_puts(&uart0_dev, "DIR:<F/B/S>           - Set direction (Forward/Backward/Stop)\r\n");
+            uart_puts(&uart0_dev, "PWM:<0-1023>          - Set PWM duty cycle directly\r\n");
+            uart_puts(&uart0_dev, "EN:<0/1>              - Enable/Disable motor\r\n");
+            uart_puts(&uart0_dev, "RAMP:<speed>          - Smooth ramp to speed\r\n");
+            uart_puts(&uart0_dev, "STOP                  - Emergency stop\r\n");
+            uart_puts(&uart0_dev, "STATUS                - Show current status\r\n");
+            uart_puts(&uart0_dev, "HELP                  - Show this help\r\n");
+            uart_puts(&uart0_dev, "==============================\r\n\r\n");
+            uart_puts(&uart0_dev, "Examples:\r\n");
+            uart_puts(&uart0_dev, "  SPD:512     - 50% forward\r\n");
+            uart_puts(&uart0_dev, "  SPD:-768    - 75% backward\r\n");
+            uart_puts(&uart0_dev, "  PWM:250     - ~25% PWM\r\n");
+            uart_puts(&uart0_dev, "  DIR:F       - Forward\r\n");
+            uart_puts(&uart0_dev, "  EN:1        - Enable\r\n");
+            uart_puts(&uart0_dev, "==============================\r\n\r\n");
+            break;
+            
+        case CMD_UNKNOWN:
+            uart_puts(&uart0_dev, "Unknown command. Type HELP for list.\r\n");
+            break;
+            
+        default:
+            break;
+    }
+}
+
+/* ============================================================================
+ * MAIN RECEIVE AND CONTROL FUNCTION
+ * ============================================================================ */
+
+void process_uart_data(void) {
+    uint8_t c;
+    
+    // Check if data available
+    if (!uart_getc(&uart0_dev, &c)) {
+        return;  // No data available
+    }
+    
+    // Echo character
+    uart_putc(&uart0_dev, c);
+    
+    // Handle line endings
+    if (c == '\r' || c == '\n') {
+        if (rx_index > 0) {
+            uart_puts(&uart0_dev, "\r\n");
+            
+            // Null-terminate the buffer
+            rx_buffer[rx_index] = '\0';
+            
+            // Parse and execute command
+            command_t cmd = parse_command(rx_buffer);
+            execute_command(&cmd);
+            
+            // Reset buffer
+            rx_index = 0;
+            uart_puts(&uart0_dev, "> ");
+        }
+        return;
+    }
+    
+    // Handle backspace
+    if (c == 127 || c == 8) {
+        if (rx_index > 0) {
+            rx_index--;
+            uart_puts(&uart0_dev, "\b \b");
+        }
+        return;
+    }
+    
+    // Add character to buffer
+    if (rx_index < sizeof(rx_buffer) - 1) {
+        rx_buffer[rx_index++] = c;
+    } else {
+        uart_puts(&uart0_dev, "\r\nBuffer overflow!\r\n> ");
+        rx_index = 0;
+    }
+}
+
+/* ============================================================================
+ * MAIN APPLICATION
+ * ============================================================================ */
+
+int main(void) {
+    // Initialize PWM for motor control
+    pwm_init();
+    
+    // Initialize UART
+    uart_config_t uart_cfg = UART_DEFAULT_CONFIG();
+    uart_cfg.baud = UART_BAUD_38400;
+    uart_init(&uart0_dev, &uart_cfg);
+    
+    // Enable global interrupts
+    sei();
+    
+    // Startup message
+    _delay_ms(100);
+    uart_puts(&uart0_dev, "\r\n\r\n");
+    uart_puts(&uart0_dev, "========================================\r\n");
+    uart_puts(&uart0_dev, "  DC Motor Control via UART\r\n");
+    uart_puts(&uart0_dev, "  ATmega328P @ 16MHz\r\n");
+    uart_puts(&uart0_dev, "========================================\r\n");
+    uart_printf(&uart0_dev, "PWM Frequency: ~%lu Hz\r\n", (uint32_t)PWM_FREQUENCY);
+    uart_printf(&uart0_dev, "PWM Resolution: 10-bit (0-%d)\r\n", PWM_MAX);
+    uart_puts(&uart0_dev, "Type HELP for command list\r\n");
+    uart_puts(&uart0_dev, "========================================\r\n\r\n");
+    uart_puts(&uart0_dev, "> ");
+    
+    // Main control loop
+    while (1) {
+        // Process incoming UART commands
+        process_uart_data();
+        
+        // Check for errors
+        uart_error_t err = uart_get_error(&uart0_dev);
+        if (err != UART_ERR_NONE) {
+            uart_printf(&uart0_dev, "\r\nUART Error: %s\r\n", 
+                       uart_error_string(err));
+            uart_clear_error(&uart0_dev);
+            uart_puts(&uart0_dev, "> ");
+        }
+        
+        // Add other periodic tasks here if needed
+        // For example: sensor reading, safety checks, etc.
+    }
+    
+    return 0;
+}
+
+/* ============================================================================
+ * ADDITIONAL FEATURES (Optional)
+ * ============================================================================ */
+
+#if 0
+
+// FEATURE 1: Speed ramping with acceleration control
+static int16_t target_speed = 0;
+static bool ramping = false;
+
+void enable_ramping(int16_t target) {
+    target_speed = target;
+    ramping = true;
+}
+
+void update_ramping(void) {
+    if (ramping) {
+        motor_ramp_to_speed(target_speed, 5);  // 5 units per update
+        if (motor.speed == target_speed) {
+            ramping = false;
+        }
+    }
+}
+
+// FEATURE 2: Binary protocol for faster communication
+typedef struct {
+    uint8_t header;      // 0xAA
+    uint8_t cmd;         // Command byte
+    int16_t value;       // Value (2 bytes)
+    uint8_t checksum;    // Simple checksum
+} binary_cmd_t;
+
+void process_binary_command(void) {
+    static binary_cmd_t cmd;
+    static uint8_t state = 0;
+    uint8_t byte;
+    
+    if (!uart_getc(&uart0_dev, &byte)) return;
+    
+    switch (state) {
+        case 0: // Wait for header
+            if (byte == 0xAA) state = 1;
+            break;
+        case 1: // Command
+            cmd.cmd = byte;
+            state = 2;
+            break;
+        case 2: // Value low byte
+            cmd.value = byte;
+            state = 3;
+            break;
+        case 3: // Value high byte
+            cmd.value |= (byte << 8);
+            state = 4;
+            break;
+        case 4: // Checksum
+            if (byte == (uint8_t)(0xAA + cmd.cmd + (cmd.value & 0xFF) + (cmd.value >> 8))) {
+                // Valid command - execute
+                motor_set_speed(cmd.value);
+            }
+            state = 0;
+            break;
+    }
+}
+
+#endif

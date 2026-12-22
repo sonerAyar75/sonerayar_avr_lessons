@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Atmel Studio Solution File, Format Version 11.00
+VisualStudioVersion = 14.0.23107.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "code01_minimal_c_code", "code01\code01_minimal_c_code.cproj", "{DCE6C7E3-EE26-4D79-826B-08594B9AD897}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "code02", "code02\code02.cproj", "{062D325C-A9E9-4485-9709-0F636CE37DD6}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "code03", "code03\code03.cproj", "{4DAE2AC8-CFCB-44E1-B2CB-C63F075008F6}"
+EndProject
+Project("{54F91283-7BC4-4236-8FF9-10F437C3AD48}") = "Code04", "Code04\Code04.cproj", "{56359FA5-9764-4E0C-9BBD-72BC4019AC67}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|AVR = Debug|AVR
+		Release|AVR = Release|AVR
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Debug|AVR.ActiveCfg = Debug|AVR
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Debug|AVR.Build.0 = Debug|AVR
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Release|AVR.ActiveCfg = Release|AVR
+		{DCE6C7E3-EE26-4D79-826B-08594B9AD897}.Release|AVR.Build.0 = Release|AVR
+		{062D325C-A9E9-4485-9709-0F636CE37DD6}.Debug|AVR.ActiveCfg = Debug|AVR
+		{062D325C-A9E9-4485-9709-0F636CE37DD6}.Debug|AVR.Build.0 = Debug|AVR
+		{062D325C-A9E9-4485-9709-0F636CE37DD6}.Release|AVR.ActiveCfg = Release|AVR
+		{062D325C-A9E9-4485-9709-0F636CE37DD6}.Release|AVR.Build.0 = Release|AVR
+		{4DAE2AC8-CFCB-44E1-B2CB-C63F075008F6}.Debug|AVR.ActiveCfg = Debug|AVR
+		{4DAE2AC8-CFCB-44E1-B2CB-C63F075008F6}.Debug|AVR.Build.0 = Debug|AVR
+		{4DAE2AC8-CFCB-44E1-B2CB-C63F075008F6}.Release|AVR.ActiveCfg = Release|AVR
+		{4DAE2AC8-CFCB-44E1-B2CB-C63F075008F6}.Release|AVR.Build.0 = Release|AVR
+		{56359FA5-9764-4E0C-9BBD-72BC4019AC67}.Debug|AVR.ActiveCfg = Debug|AVR
+		{56359FA5-9764-4E0C-9BBD-72BC4019AC67}.Debug|AVR.Build.0 = Debug|AVR
+		{56359FA5-9764-4E0C-9BBD-72BC4019AC67}.Release|AVR.ActiveCfg = Release|AVR
+		{56359FA5-9764-4E0C-9BBD-72BC4019AC67}.Release|AVR.Build.0 = Release|AVR
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

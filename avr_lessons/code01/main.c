@@ -1,0 +1,54 @@
+//code01_minimal_c_code
+
+//part 1 - Before main function:*******
+
+// included libraries
+// definitions
+#define F_CPU 16000000UL
+#include <util/delay.h>
+
+// macros, etc
+// global variables
+int val;
+// function prototypes or bodies
+// writing protopypes is preferred
+
+void fun01();
+
+void fun02(){
+	val2 = 50;  // we can not use val2 here. 
+				// 'val2' undeclared (first use in this function) error
+}
+
+int val2;   // val2 was declared after a place it was used. 
+			// this gives an error
+
+
+//*************************************
+
+
+//part 2 - main function:**************
+int main()
+{
+	val = 10;
+	
+	fun01();
+	
+	_delay_ms(1000);
+	
+	fun02();
+
+}
+
+//*************************************
+
+
+//part 3 - After main function:********
+
+//functions bodies...
+void fun01(){
+	
+}
+
+//*************************************
+

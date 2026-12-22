@@ -1,0 +1,40 @@
+# Microchip Studio / Visual Studio user state
+.vs/
+*.atsuo
+*.suo
+*.user
+*.cproj.user
+
+# Firmware build output
+Debug/
+Release/
+*.o
+*.d
+*.a
+*.elf
+*.eep
+*.hex
+*.lss
+*.map
+*.srec
+
+# Qt
+build/
+.qtcreator/
+CMakeLists.txt.user
+
+# Proteus
+Project Backups/
+*.workspace
+
+# Processing exports and logs
+application.*/
+windows-amd64/
+serial_log_*.txt
+
+# Python
+__pycache__/
+
+# Other
+.idea/
+*.bak
