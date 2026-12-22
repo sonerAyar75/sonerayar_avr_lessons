@@ -1,18 +1,26 @@
 
 #include <avr/io.h>
 #include <avr/interrupt.h>
+#include <util/atomic.h>
 #include "uart_sa.h"
 
 // Macros ***************************************
 #if USE_DOUBLE_SPEED
-#define _BAUD(baud) ((F_CPU / (8UL * baud)) - 1)
+#define _BAUD(baud) (((F_CPU + 4UL * (baud)) / (8UL * (baud))) - 1)
 #else
-#define _BAUD(baud) ((F_CPU / (16UL * baud)) - 1)
+#define _BAUD(baud) (((F_CPU + 8UL * (baud)) / (16UL * (baud))) - 1)
 #endif
 
 // Ring Buffer **********************************
+// The same struct is used for RX and TX, so it must fit the larger one
+#if UART_TX_BUFFER_SIZE > UART_RX_BUFFER_SIZE
+#define RING_BUFFER_SIZE UART_TX_BUFFER_SIZE
+#else
+#define RING_BUFFER_SIZE UART_RX_BUFFER_SIZE
+#endif
+
 typedef struct{
-	uint8_t buffer[UART_RX_BUFFER_SIZE];
+	uint8_t buffer[RING_BUFFER_SIZE];
 	volatile uint8_t head;
 	volatile uint8_t tail;
 	volatile uint8_t count;
@@ -44,25 +52,50 @@ static inline bool ring_buffer_is_empty(RingBuffer* rb){
 	return (rb->count == 0);
 }
 
+// "count" is changed by both the main code and the ISRs.
+// count++ / count-- are not atomic on AVR, so interrupts are disabled here.
+
 // buffer_write
-static bool ring_buffer_write(RingBuffer* rb, uint8_t data, uint8_t size, volatile bool* overflow){
-	if (ring_buffer_is_full(rb, size)) {
-		*overflow = true;
-		return false;
+static bool ring_buffer_write(RingBuffer* rb, uint8_t data, uint8_t size){
+	bool written = false;
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+		if(!ring_buffer_is_full(rb, size)){
+			rb->buffer[rb->head] = data;
+			rb->head = (rb->head + 1) % size;
+			rb->count++;
+			written = true;
+		}
 	}
-	rb->buffer[rb->head] = data;
-	rb->head = (rb->head + 1) % size;
-	rb->count++;
-	return true;
+	return written;
 }
 
 // buffer_read 
 static bool ring_buffer_read(RingBuffer* rb, uint8_t* data, uint8_t size){
-	if(ring_buffer_is_empty(rb)) return false;
-	*data = rb->buffer[rb->tail];
-	rb->tail = (rb->tail + 1) % size;
-	rb->count--;
-	return true;
+	bool read = false;
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+		if(!ring_buffer_is_empty(rb)){
+			*data = rb->buffer[rb->tail];
+			rb->tail = (rb->tail + 1) % size;
+			rb->count--;
+			read = true;
+		}
+	}
+	return read;
+}
+
+// Waits for free space. One byte takes ~4.2 ms at 2400 baud, so 10 ms is enough.
+// If the buffer never empties (interrupts disabled), the byte is dropped and flagged.
+static void tx_write(uint8_t data){
+	const uint16_t TIMEOUT = 10000;
+	uint16_t i;
+	for(i = 0; i < TIMEOUT; i++){
+		if(ring_buffer_write(&tx_buffer, data, UART_TX_BUFFER_SIZE)){
+			UCSR0B |= (1 << UDRIE0);  // start interrupt
+			return;
+		}
+		_delay_us(1);
+	}
+	uart_tx_overflow = true;
 }
 
 // uart_putchar (TX)
@@ -70,18 +103,8 @@ int uart_putchar(char c, FILE* stream){
 	(void)stream;
 
 	// CRLF: \n -> \r\n
-	if (c == '\n') {
-		while (!ring_buffer_write(&tx_buffer, '\r', UART_TX_BUFFER_SIZE, &uart_tx_overflow));
-		UCSR0B |= (1 << UDRIE0);  // start interrupt
-	}
-	
-	const uint16_t TIMEOUT = 1000;
-	uint16_t i;
-	for ( i = 0; i < TIMEOUT; i++) {
-		if (ring_buffer_write(&tx_buffer, c, UART_TX_BUFFER_SIZE, &uart_tx_overflow)) break;
-		_delay_us(1);
-	}
-	UCSR0B |= (1 << UDRIE0);
+	if (c == '\n') tx_write('\r');
+	tx_write((uint8_t)c);
 
 	return 0;
 }
@@ -90,7 +113,7 @@ int uart_putchar(char c, FILE* stream){
 // uart_getchar (RX) – Blocking, echo optional
 int uart_getchar(FILE* stream){
 	(void)stream;
-	uint8_t c;
+	uint8_t c = 0;
 	
 	while(!ring_buffer_read(&rx_buffer, &c, UART_RX_BUFFER_SIZE));  //wait
 
@@ -105,7 +128,7 @@ int uart_getchar(FILE* stream){
 // ISRs
 ISR(USART_RX_vect){
 	uint8_t data = UDR0;
-	ring_buffer_write(&rx_buffer, data, UART_RX_BUFFER_SIZE, &uart_rx_overflow);
+	if(!ring_buffer_write(&rx_buffer, data, UART_RX_BUFFER_SIZE)) uart_rx_overflow = true;
 }
 
 ISR(USART_UDRE_vect){

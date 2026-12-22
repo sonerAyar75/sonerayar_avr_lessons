@@ -73,8 +73,7 @@
   </avrgcc.linker.libraries.Libraries>
   <avrgcc.linker.libraries.LibrarySearchPaths>
     <ListValues>
-      <Value>C:\Users\Soner\Documents\Atmel Studio\avr_workplace\static_library_01\Debug</Value>
-      <Value>C:\Users\Soner\Documents\Atmel Studio\avr_workplace\static_library_01\sa\Debug</Value>
+      <Value>../../sa/Release</Value>
     </ListValues>
   </avrgcc.linker.libraries.LibrarySearchPaths>
   <avrgcc.assembler.general.IncludePaths>
@@ -118,8 +117,7 @@
   </avrgcc.linker.libraries.Libraries>
   <avrgcc.linker.libraries.LibrarySearchPaths>
     <ListValues>
-      <Value>C:\Users\Soner\Documents\Atmel Studio\avr_workplace\static_library_01\Debug</Value>
-      <Value>C:\Users\Soner\Documents\Atmel Studio\avr_workplace\static_library_01\sa\Debug</Value>
+      <Value>../../sa/Debug</Value>
     </ListValues>
   </avrgcc.linker.libraries.LibrarySearchPaths>
   <avrgcc.assembler.general.IncludePaths>
