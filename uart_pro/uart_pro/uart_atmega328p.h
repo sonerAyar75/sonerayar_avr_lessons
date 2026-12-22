@@ -1,7 +1,9 @@
 #ifndef UART_ATMEGA328P_H
 #define UART_ATMEGA328P_H
 
+#ifndef F_CPU
 #define F_CPU 16000000UL  // 16 MHz clock
+#endif
 
 #include <stdint.h>
 #include <stdbool.h>

@@ -12,20 +12,24 @@
 // Callback for received line (command processing)
 void process_command(char *cmd) {
     if (strcmp(cmd, "status") == 0) {
-        uart_printf(&uart0_dev, "TX: %lu, RX: %lu, Errors: %lu\n",
+        uart_printf(&uart0_dev, "TX: %lu, RX: %lu, Errors: %lu\n\r",
                    uart_get_tx_count(&uart0_dev),
                    uart_get_rx_count(&uart0_dev),
                    uart_get_error_count(&uart0_dev));
     }
     else if (strcmp(cmd, "help") == 0) {
-        uart_puts(&uart0_dev, "Commands: status, help, reset, echo\n");
+        uart_puts(&uart0_dev, "Commands: status, help, reset, echo <text>\n\r");
     }
     else if (strcmp(cmd, "reset") == 0) {
         uart_reset_statistics(&uart0_dev);
-        uart_puts(&uart0_dev, "Statistics reset\n");
+        uart_puts(&uart0_dev, "Statistics reset\n\r");
+    }
+    else if (strncmp(cmd, "echo ", 5) == 0) {
+        uart_puts(&uart0_dev, cmd + 5);
+        uart_puts(&uart0_dev, "\n\r");
     }
     else {
-        uart_printf(&uart0_dev, "Unknown command: %s\n", cmd);
+        uart_printf(&uart0_dev, "Unknown command: %s\n\r", cmd);
     }
 }
 
@@ -64,7 +68,7 @@ int main(void) {
     uart_puts(&uart0_dev, "\n\r");
     uart_puts(&uart0_dev, "========================================\n\r");
     uart_puts(&uart0_dev, "  ATmega328P UART Professional Library\n\r");
-    uart_puts(&uart0_dev, "  115200 baud, 8N1\n\r");
+    uart_printf(&uart0_dev, "  %lu baud, 8N1\n\r", (uint32_t)config.baud);
     uart_puts(&uart0_dev, "========================================\n\r");
     uart_printf(&uart0_dev, "F_CPU: %lu Hz\n\r", F_CPU);
     uart_printf(&uart0_dev, "TX Buffer: %d bytes\n\r", UART_TX_BUFFER_SIZE);
@@ -146,14 +150,9 @@ int main(void) {
             last_heartbeat = counter;
         }
         
-        // Pattern 5: EFFICIENT BUFFER OPERATIONS
-        // Send multiple bytes efficiently
-        if (uart_rx_buffer_count(&uart0_dev) > 64) {
-            uint8_t batch[64];
-            uint16_t read = uart_read(&uart0_dev, batch, sizeof(batch));
-            // Process batch data...
-            (void)read;  // Suppress warning in this example
-        }
+        // Pattern 5: BULK READ
+        // uart_read() takes many bytes at once. Don't use it together with
+        // Pattern 1: bytes taken here never reach the command line above.
     }
     
     return 0;
@@ -254,7 +253,7 @@ void example_dynamic_baud(void) {
     _delay_ms(100);
     
     // Switch to high speed
-    uart_set_baud(&uart0_dev, UART_BAUD_115200, false);
+    uart_set_baud(&uart0_dev, UART_BAUD_115200, true);  // 16 MHz: use double speed (2.1% error)
     _delay_ms(10);
     
     uart_puts(&uart0_dev, "Now at 115200 baud\r\n");
